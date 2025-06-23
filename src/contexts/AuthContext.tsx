@@ -24,60 +24,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
-  // Check for existing token on app load
   useEffect(() => {
-    const savedToken = localStorage.getItem('auth_token')
-    const savedUser = localStorage.getItem('auth_user')
-    
-    if (savedToken && savedUser) {
-      setToken(savedToken)
-      setUser(JSON.parse(savedUser))
-    }
-    
-    setIsLoading(false)
+    (async () => {
+      try {
+        const result = await apiService.continueSession()
+        // Set a dummy user object; you can enhance this if backend returns more info
+        setUser({ id: '', email: result.role, name: result.role })
+      } catch {
+        setUser(null)
+      } finally {
+        setIsLoading(false)
+      }
+    })()
   }, [])
 
   const login = async (email: string, password: string) => {
     try {
-      // Use the API service (currently using mock implementation)
-      // Replace with apiService.login() when you have a real backend
-      const response = await apiService.loginMock({ email, password })
-      
-      setUser(response.user)
-      setToken(response.token)
-      
-      // Store in localStorage (in real app, you'd use httpOnly cookies)
-      localStorage.setItem('auth_token', response.token)
-      localStorage.setItem('auth_user', JSON.stringify(response.user))
-      
-    } catch (error) {
-      throw new Error('Login failed. Please check your credentials.')
+      await apiService.login({ email, password })
+      // Optionally, fetch user info here if needed
+      setUser({ id: '', email, name: email.split('@')[0] })
+    } catch (error: any) {
+      throw new Error(error.message || 'Login failed. Please check your credentials.')
     }
   }
 
   const register = async (email: string, password: string, name?: string) => {
     try {
-      // Use the API service (currently using mock implementation)
-      // Replace with apiService.register() when you have a real backend
-      const response = await apiService.registerMock({ email, password, name })
-      
-      setUser(response.user)
-      setToken(response.token)
-      
-      // Store in localStorage
-      localStorage.setItem('auth_token', response.token)
-      localStorage.setItem('auth_user', JSON.stringify(response.user))
-      
-    } catch (error) {
-      throw new Error('Registration failed. Please try again.')
+      await apiService.register({ email, password, name })
+      setUser({ id: '', email, name })
+    } catch (error: any) {
+      throw new Error(error.message || 'Registration failed. Please try again.')
     }
   }
 
   const logout = () => {
     setUser(null)
-    setToken(null)
-    localStorage.removeItem('auth_token')
-    localStorage.removeItem('auth_user')
+    // Optionally, call a logout endpoint or clear cookies if needed
   }
 
   return (

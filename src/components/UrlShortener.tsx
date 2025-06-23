@@ -34,13 +34,11 @@ export function UrlShortener() {
     setError('')
 
     try {
-      // Use the API service (currently using mock implementation)
-      // Replace with apiService.shortenUrl() when you have a real backend
-      const result = await apiService.shortenUrlMock({
+      // Use the real API service
+      const result = await apiService.shortenUrl({
         originalUrl,
         customAlias: customAlias || undefined
       })
-      
       setShortenedUrl(result)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to shorten URL. Please try again.')
@@ -51,9 +49,8 @@ export function UrlShortener() {
 
   const copyToClipboard = async () => {
     if (!shortenedUrl) return
-    
     try {
-      await navigator.clipboard.writeText(shortenedUrl.shortUrl)
+      await navigator.clipboard.writeText(shortenedUrl.short_url)
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch (err) {
@@ -122,7 +119,7 @@ export function UrlShortener() {
               <h3 className="font-medium text-gray-900 mb-2">Your shortened URL:</h3>
               <div className="flex items-center gap-2">
                 <Input
-                  value={shortenedUrl.shortUrl}
+                  value={shortenedUrl.short_url}
                   readOnly
                   className="bg-white"
                 />
@@ -142,6 +139,12 @@ export function UrlShortener() {
               <p className="text-xs text-gray-600 mt-2">
                 {copied ? 'Copied to clipboard!' : 'Click to copy'}
               </p>
+              <div className="mt-2 text-xs text-gray-700">
+                <div><span className="font-semibold">Original URL:</span> {shortenedUrl.original_url}</div>
+                {shortenedUrl.expires_at && (
+                  <div><span className="font-semibold">Expires At:</span> {new Date(shortenedUrl.expires_at).toLocaleString()}</div>
+                )}
+              </div>
             </div>
           )}
         </CardContent>

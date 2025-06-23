@@ -25,6 +25,7 @@ export function AuthPage() {
         await login(email, password)
       } else {
         await register(email, password, name)
+        await login(email, password)
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred')

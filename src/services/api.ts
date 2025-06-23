@@ -1,13 +1,13 @@
 export interface ShortenUrlRequest {
-  originalUrl: string
-  customAlias?: string
+  url: string
+  expires_at?: string
+  custom_code?: string
 }
 
 export interface ShortenUrlResponse {
-  originalUrl: string
-  shortUrl: string
-  alias?: string
-  createdAt: string
+  short_url: string
+  original_url: string
+  expires_at?: string
 }
 
 export interface ApiError {
@@ -33,24 +33,33 @@ export interface AuthResponse {
 class ApiService {
   private baseUrl: string
 
-  constructor(baseUrl: string = 'https://api.ushort.com') {
+  constructor(baseUrl: string = import.meta.env.VITE_API_BASE_URL) {
     this.baseUrl = baseUrl
   }
 
   private getAuthHeaders(): HeadersInit {
-    const token = localStorage.getItem('auth_token')
     return {
       'Content-Type': 'application/json',
-      ...(token && { 'Authorization': `Bearer ${token}` })
     }
   }
 
-  async shortenUrl(data: ShortenUrlRequest): Promise<ShortenUrlResponse> {
+  async shortenUrl(data: { originalUrl: string; customAlias?: string }): Promise<ShortenUrlResponse> {
     try {
+      // Compute expires_at as 1 month from now
+      const now = new Date()
+      const expiresAt = new Date(now.setMonth(now.getMonth() + 1)).toISOString()
+      const payload: ShortenUrlRequest = {
+        url: data.originalUrl,
+        expires_at: expiresAt,
+      }
+      if (data.customAlias) {
+        payload.custom_code = data.customAlias
+      }
       const response = await fetch(`${this.baseUrl}/shorten`, {
         method: 'POST',
         headers: this.getAuthHeaders(),
-        body: JSON.stringify(data),
+        body: JSON.stringify(payload),
+        credentials: 'include',
       })
 
       if (!response.ok) {
@@ -69,12 +78,13 @@ class ApiService {
 
   async login(data: { email: string; password: string }): Promise<AuthResponse> {
     try {
-      const response = await fetch(`${this.baseUrl}/auth/login`, {
+      const response = await fetch(`${this.baseUrl}/login`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify(data),
+        credentials: 'include',
       })
 
       if (!response.ok) {
@@ -93,12 +103,13 @@ class ApiService {
 
   async register(data: { email: string; password: string; name?: string }): Promise<AuthResponse> {
     try {
-      const response = await fetch(`${this.baseUrl}/auth/register`, {
+      const response = await fetch(`${this.baseUrl}/register`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify(data),
+        credentials: 'include',
       })
 
       if (!response.ok) {
@@ -126,15 +137,14 @@ class ApiService {
     }
 
     const shortId = Math.random().toString(36).substring(2, 8)
-    const shortUrl = data.customAlias 
-      ? `https://ushort.com/${data.customAlias}`
+    const shortUrl = data.custom_code 
+      ? `https://ushort.com/${data.custom_code}`
       : `https://ushort.com/${shortId}`
 
     return {
-      originalUrl: data.originalUrl,
-      shortUrl,
-      alias: data.customAlias,
-      createdAt: new Date().toISOString(),
+      original_url: data.url,
+      short_url: shortUrl,
+      expires_at: data.expires_at,
     }
   }
 
@@ -162,6 +172,17 @@ class ApiService {
       },
       token: 'mock_jwt_token_' + Date.now()
     }
+  }
+
+  async continueSession(): Promise<{ role: string }> {
+    const response = await fetch(`${this.baseUrl}/continue`, {
+      method: 'GET',
+      credentials: 'include',
+    })
+    if (!response.ok) {
+      throw new Error('Not authenticated')
+    }
+    return await response.json()
   }
 }
 
