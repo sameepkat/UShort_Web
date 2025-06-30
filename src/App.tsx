@@ -6,8 +6,6 @@ import { UrlRedirect } from './components/UrlRedirect'
 import './App.css'
 
 function App() {
-  console.log('App component rendered')
-  
   return (
     <Router>
       <Routes>
