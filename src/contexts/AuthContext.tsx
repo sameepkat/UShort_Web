@@ -1,11 +1,9 @@
 import React, { createContext, useContext, useState, useEffect } from 'react'
 import type { ReactNode } from 'react'
-import { apiService } from '@/services/api'
+import { apiService, type ApiUser } from '@/services/api'
 
-interface User {
-  id: string
-  email: string
-  name?: string
+interface User extends ApiUser {
+  id?: string
 }
 
 interface AuthContextType {
@@ -27,9 +25,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     (async () => {
       try {
-        const result = await apiService.continueSession()
-        // Set a dummy user object; you can enhance this if backend returns more info
-        setUser({ id: '', email: result.role, name: result.role })
+        const user = await apiService.continueSession()
+        setUser(user)
       } catch {
         setUser(null)
       } finally {
@@ -41,8 +38,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = async (email: string, password: string) => {
     try {
       await apiService.login({ email, password })
-      // Optionally, fetch user info here if needed
-      setUser({ id: '', email, name: email.split('@')[0] })
+      const user = await apiService.continueSession()
+      setUser(user)
     } catch (error: any) {
       throw new Error(error.message || 'Login failed. Please check your credentials.')
     }
@@ -51,7 +48,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const register = async (email: string, password: string, name?: string) => {
     try {
       await apiService.register({ email, password, name })
-      setUser({ id: '', email, name })
     } catch (error: any) {
       throw new Error(error.message || 'Registration failed. Please try again.')
     }

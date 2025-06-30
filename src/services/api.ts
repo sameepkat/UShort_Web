@@ -30,6 +30,17 @@ export interface AuthResponse {
   token: string
 }
 
+export interface ApiUser {
+  name: string;
+  email: string;
+  role: string;
+}
+
+export interface ContinueSessionResponse {
+  success: boolean;
+  user: ApiUser;
+}
+
 class ApiService {
   private baseUrl: string
 
@@ -126,55 +137,7 @@ class ApiService {
     }
   }
 
-  // Mock implementations for demo purposes
-  async shortenUrlMock(data: ShortenUrlRequest): Promise<ShortenUrlResponse> {
-    // Simulate network delay
-    await new Promise(resolve => setTimeout(resolve, 1000))
-
-    // Simulate random failures (10% chance)
-    if (Math.random() < 0.1) {
-      throw new Error('Service temporarily unavailable')
-    }
-
-    const shortId = Math.random().toString(36).substring(2, 8)
-    const shortUrl = data.custom_code 
-      ? `https://ushort.com/${data.custom_code}`
-      : `https://ushort.com/${shortId}`
-
-    return {
-      original_url: data.url,
-      short_url: shortUrl,
-      expires_at: data.expires_at,
-    }
-  }
-
-  async loginMock(data: { email: string; password: string }): Promise<AuthResponse> {
-    await new Promise(resolve => setTimeout(resolve, 1000))
-    
-    return {
-      user: {
-        id: '1',
-        email: data.email,
-        name: data.email.split('@')[0]
-      },
-      token: 'mock_jwt_token_' + Date.now()
-    }
-  }
-
-  async registerMock(data: { email: string; password: string; name?: string }): Promise<AuthResponse> {
-    await new Promise(resolve => setTimeout(resolve, 1000))
-    
-    return {
-      user: {
-        id: '1',
-        email: data.email,
-        name: data.name || data.email.split('@')[0]
-      },
-      token: 'mock_jwt_token_' + Date.now()
-    }
-  }
-
-  async continueSession(): Promise<{ role: string }> {
+  async continueSession(): Promise<ApiUser> {
     const response = await fetch(`${this.baseUrl}/continue`, {
       method: 'GET',
       credentials: 'include',
@@ -182,7 +145,8 @@ class ApiService {
     if (!response.ok) {
       throw new Error('Not authenticated')
     }
-    return await response.json()
+    const data: ContinueSessionResponse = await response.json();
+    return data.user;
   }
 }
 
