@@ -78,7 +78,11 @@ class ApiService {
         throw new Error(errorData.message || 'Failed to shorten URL')
       }
 
-      return await response.json()
+      const result: ShortenUrlResponse = await response.json()
+      const backendUrl = new URL(result.short_url)
+      result.short_url = `${window.location.origin}${backendUrl.pathname}`
+
+      return result
     } catch (error) {
       if (error instanceof Error) {
         throw error
@@ -147,6 +151,20 @@ class ApiService {
     }
     const data: ContinueSessionResponse = await response.json();
     return data.user;
+  }
+
+  async getOriginalUrl(shortCode: string): Promise<string> {
+    const response = await fetch(`${this.baseUrl}/${shortCode}`, {
+      method: 'GET',
+      credentials: 'include',
+    })
+    
+    if (!response.ok) {
+      throw new Error('URL not found or has expired')
+    }
+    
+    const data = await response.json()
+    return data.original_url || data.url
   }
 }
 
