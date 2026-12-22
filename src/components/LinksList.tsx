@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import {
+  BarChart2,
   Check,
   Copy,
   ExternalLink,
@@ -16,6 +17,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card } from '@/components/ui/card'
 import { EditLinkModal } from './EditLinkModal'
+import { LinkAnalyticsModal } from './LinkAnalyticsModal'
 import { QrCodeModal } from './QrCodeModal'
 import { useToast } from '@/contexts/ToastContext'
 import type { ShortenedLink } from '@/services/api'
@@ -61,6 +63,7 @@ export function LinksList({
   const [deletingId, setDeletingId] = useState<number | null>(null)
   const [editingLink, setEditingLink] = useState<ShortenedLink | null>(null)
   const [qrLink, setQrLink] = useState<ShortenedLink | null>(null)
+  const [analyticsLink, setAnalyticsLink] = useState<ShortenedLink | null>(null)
   const [deleteError, setDeleteError] = useState('')
 
   const totalClicks = useMemo(
@@ -389,6 +392,17 @@ export function LinksList({
                           <Button
                             size="icon"
                             variant="ghost"
+                            onClick={() => setAnalyticsLink(link)}
+                            aria-label={`View analytics for /${link.short_code}`}
+                            title="Analytics"
+                            className="h-8 w-8"
+                          >
+                            <BarChart2 className="h-3.5 w-3.5" />
+                          </Button>
+
+                          <Button
+                            size="icon"
+                            variant="ghost"
                             onClick={() => setQrLink(link)}
                             aria-label={`Show QR code for /${link.short_code}`}
                             title="QR code"
@@ -449,6 +463,13 @@ export function LinksList({
           link={editingLink}
           onClose={() => setEditingLink(null)}
           onSave={onUpdate}
+        />
+      )}
+
+      {analyticsLink && (
+        <LinkAnalyticsModal
+          link={analyticsLink}
+          onClose={() => setAnalyticsLink(null)}
         />
       )}
 

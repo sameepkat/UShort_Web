@@ -32,6 +32,29 @@ export interface ContinueSessionResponse {
 
 interface GetUrlsResponse {
   urls: ShortenedLink[]
+  total?: number
+  limit?: number
+  offset?: number
+}
+
+export interface DailyClick {
+  date: string
+  clicks: number
+}
+
+export interface ReferrerStat {
+  referrer: string
+  clicks: number
+}
+
+export interface UrlAnalytics {
+  url_id: number
+  short_code: string
+  days: number
+  total_clicks: number
+  window_clicks: number
+  daily: DailyClick[]
+  referrers: ReferrerStat[]
 }
 
 function normalizeBaseUrl(raw?: string): string {
@@ -150,8 +173,13 @@ class ApiService {
     return this.mapLink(result)
   }
 
-  async getUrls(): Promise<ShortenedLink[]> {
-    const response = await this.request('/urls', { method: 'GET' })
+  async getUrls(params?: { q?: string; limit?: number; offset?: number }): Promise<ShortenedLink[]> {
+    const search = new URLSearchParams()
+    if (params?.q?.trim()) search.set('q', params.q.trim())
+    if (typeof params?.limit === 'number' && params.limit > 0) search.set('limit', String(params.limit))
+    if (typeof params?.offset === 'number' && params.offset > 0) search.set('offset', String(params.offset))
+    const qs = search.toString()
+    const response = await this.request(qs ? `/urls?${qs}` : '/urls', { method: 'GET' })
 
     if (!response.ok) {
       throw new Error(await parseApiError(response, 'Failed to load your links'))
@@ -160,6 +188,16 @@ class ApiService {
     const data = (await response.json()) as GetUrlsResponse | ShortenedLink[]
     const list = Array.isArray(data) ? data : data.urls || []
     return list.map((item) => this.mapLink(item))
+  }
+
+  async getUrlAnalytics(id: number, days: 7 | 30 = 7): Promise<UrlAnalytics> {
+    const response = await this.request(`/urls/${id}/analytics?days=${days}`, { method: 'GET' })
+
+    if (!response.ok) {
+      throw new Error(await parseApiError(response, 'Failed to load analytics'))
+    }
+
+    return (await response.json()) as UrlAnalytics
   }
 
   async updateUrl(
