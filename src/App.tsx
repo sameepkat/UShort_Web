@@ -1,28 +1,36 @@
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom'
+import { ThemeProvider } from './contexts/ThemeContext'
+import { ToastProvider } from './contexts/ToastContext'
 import { AuthProvider } from './contexts/AuthContext'
 import { ProtectedRoute } from './components/ProtectedRoute'
+import { AuthPage } from './components/AuthPage'
 import { Dashboard } from './components/Dashboard'
 import { UrlRedirect } from './components/UrlRedirect'
-import './App.css'
 
 function App() {
   return (
-    <Router>
-      <Routes>
-        {/* URL redirect route - accessible to everyone, no auth required */}
-        <Route path="/:shortCode" element={<UrlRedirect />} />
-        
-        {/* Protected routes - require authentication */}
-        <Route path="/" element={
-          <AuthProvider>
-            <ProtectedRoute>
-              <Dashboard />
-            </ProtectedRoute>
-          </AuthProvider>
-        } />
-      </Routes>
-    </Router>
+    <ThemeProvider>
+      <ToastProvider>
+        <AuthProvider>
+          <Router>
+            <Routes>
+              <Route path="/login" element={<AuthPage initialMode="login" />} />
+              <Route path="/signup" element={<AuthPage initialMode="signup" />} />
+              <Route
+                path="/"
+                element={
+                  <ProtectedRoute>
+                    <Dashboard />
+                  </ProtectedRoute>
+                }
+              />
+              <Route path="/:shortCode" element={<UrlRedirect />} />
+            </Routes>
+          </Router>
+        </AuthProvider>
+      </ToastProvider>
+    </ThemeProvider>
   )
 }
 
-export default App 
+export default App

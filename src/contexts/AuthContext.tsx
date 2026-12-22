@@ -1,60 +1,89 @@
-import { createContext, useContext, useState, useEffect } from 'react'
-import type { ReactNode } from 'react'
+import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react'
 import { apiService, type ApiUser } from '@/services/api'
 
 interface User extends ApiUser {
   id?: string
 }
 
+interface RegisterResult {
+  autoLoggedIn: boolean
+  notice?: string
+}
+
 interface AuthContextType {
   user: User | null
   login: (email: string, password: string) => Promise<void>
-  register: (email: string, password: string, name?: string) => Promise<void>
-  logout: () => void
+  register: (email: string, password: string, name?: string) => Promise<RegisterResult>
+  logout: () => Promise<void>
   isLoading: boolean
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
+
+function getErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
-    (async () => {
+    let active = true
+    ;(async () => {
       try {
-        const user = await apiService.continueSession()
-        setUser(user)
+        const sessionUser = await apiService.continueSession()
+        if (active) setUser(sessionUser)
       } catch {
-        setUser(null)
+        if (active) setUser(null)
       } finally {
-        setIsLoading(false)
+        if (active) setIsLoading(false)
       }
     })()
+    return () => {
+      active = false
+    }
   }, [])
 
-  const login = async (email: string, password: string) => {
+  const login = useCallback(async (email: string, password: string) => {
     try {
       await apiService.login({ email, password })
-      const user = await apiService.continueSession()
-      setUser(user)
-    } catch (error: any) {
-      throw new Error(error.message || 'Login failed. Please check your credentials.')
+      const sessionUser = await apiService.continueSession()
+      setUser(sessionUser)
+    } catch (error: unknown) {
+      throw new Error(getErrorMessage(error, 'Login failed. Please check your credentials.'))
     }
-  }
+  }, [])
 
-  const register = async (email: string, password: string, name?: string) => {
+  const register = useCallback(async (email: string, password: string, name?: string): Promise<RegisterResult> => {
     try {
       await apiService.register({ email, password, name })
-    } catch (error: any) {
-      throw new Error(error.message || 'Registration failed. Please try again.')
+    } catch (error: unknown) {
+      throw new Error(getErrorMessage(error, 'Registration failed. Please try again.'))
     }
-  }
 
-  const logout = () => {
-    setUser(null)
-    // Optionally, call a logout endpoint or clear cookies if needed
-  }
+    try {
+      await apiService.login({ email, password })
+      const sessionUser = await apiService.continueSession()
+      setUser(sessionUser)
+      return { autoLoggedIn: true }
+    } catch {
+      return {
+        autoLoggedIn: false,
+        notice: 'Account created! Please sign in with your new credentials.',
+      }
+    }
+  }, [])
+
+  const logout = useCallback(async () => {
+    try {
+      await apiService.logout()
+    } catch {
+      // Clear local state even if network request fails
+    } finally {
+      setUser(null)
+    }
+  }, [])
 
   return (
     <AuthContext.Provider value={{ user, login, register, logout, isLoading }}>
@@ -63,10 +92,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAuth() {
   const context = useContext(AuthContext)
   if (context === undefined) {
     throw new Error('useAuth must be used within an AuthProvider')
   }
   return context
-} 
+}
